@@ -1,5 +1,10 @@
 { lib, ... }:
 {
+  imports = [ ./deploy.nix ];
+
+  # The platform deploys and reinstalls through this agent.
+  services.ghostrack-deploy.enable = lib.mkDefault true;
+
   boot.isContainer = true;
   boot.loader.initScript.enable = true;
 
@@ -32,8 +37,14 @@
     setFlakeRegistry = lib.mkDefault false;
   };
 
-  nix.settings.experimental-features = [
-    "nix-command"
-    "flakes"
-  ];
+  nix.settings = {
+    experimental-features = [
+      "nix-command"
+      "flakes"
+    ];
+    # Nix collects garbage while it builds or copies into the store once free
+    # space falls below min-free, until max-free is free.
+    min-free = lib.mkDefault (128 * 1024 * 1024);
+    max-free = lib.mkDefault (512 * 1024 * 1024);
+  };
 }

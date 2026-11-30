@@ -1,6 +1,6 @@
 { pkgs, ... }:
 {
-  system.stateVersion = "26.05";
+  system.stateVersion = "26.11";
 
   systemd.services.hello = {
     description = "Example service";

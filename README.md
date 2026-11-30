@@ -22,6 +22,20 @@ Keep `flake.lock` with your app to build from the same inputs again.
 The [guest module](modules/ghostrack.nix) uses the network settings and root
 SSH keys supplied by GhostRack.
 
+## Deploy
+
+The guest module runs the GhostRack deployment agent. Keep the module in
+each configuration you deploy. The agent starts after store registration
+and networking. It uses the container's root-only identity, checks Nix cache
+signatures, and tests the new system before changing the boot profile. Run
+these commands from the local app flake directory.
+
+```sh
+ghost nixos diff "$INSTANCE" --configuration app
+ghost nixos deploy "$INSTANCE" --configuration app
+ghost nixos rollback "$INSTANCE" "$GENERATION"
+```
+
 ## Build the base image locally
 
 The build script needs Nix, Zstandard, and Podman.
