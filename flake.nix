@@ -3,10 +3,6 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-    ghost-cli = {
-      url = "github:GhostRack-io/ghost-cli";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     ghostd = {
       url = "github:GhostRack-io/ghostd";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -14,7 +10,7 @@
   };
 
   outputs =
-    { self, nixpkgs, ghost-cli, ghostd }:
+    { self, nixpkgs, ghostd }:
     let
       system = "x86_64-linux";
     in
@@ -27,7 +23,6 @@
         {
           imports = [ ./modules/ghostrack.nix ];
           environment.systemPackages = [
-            ghost-cli.packages.${guestSystem}.cli
             ghostd.packages.${guestSystem}.ghostd
           ];
         };

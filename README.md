@@ -20,8 +20,8 @@ example writes “Hello from GhostRack” to the systemd journal at startup.
 Keep `flake.lock` with your app to build from the same inputs again.
 
 The [guest module](modules/ghostrack.nix) uses the network settings and root
-SSH keys supplied by GhostRack. It installs `ghost` and `ghostd` from the
-locked tool flakes. `ghostd` starts on the first connection over SSH.
+SSH keys supplied by GhostRack. It installs `ghostd` from its locked
+flake. `ghostd` starts on the first connection over SSH.
 
 ## Deploy
 

@@ -1,25 +1,5 @@
 {
   "nodes": {
-    "ghost-cli": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796066564,
-        "narHash": "sha256-9KQbKZlYNR2p8gFWxNntfpWBfB7tQ4KpwMOKR1gAZaA=",
-        "owner": "GhostRack-io",
-        "repo": "ghost-cli",
-        "rev": "1ffc1a1178fedab4d3f976af7217b5b2607b166e",
-        "type": "github"
-      },
-      "original": {
-        "owner": "GhostRack-io",
-        "repo": "ghost-cli",
-        "type": "github"
-      }
-    },
     "ghostd": {
       "inputs": {
         "nixpkgs": [
@@ -58,7 +38,6 @@
     },
     "root": {
       "inputs": {
-        "ghost-cli": "ghost-cli",
         "ghostd": "ghostd",
         "nixpkgs": "nixpkgs"
       }
