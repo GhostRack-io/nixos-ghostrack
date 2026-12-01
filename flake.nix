@@ -1,15 +1,36 @@
 {
   description = "NixOS containers for GhostRack";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    ghost-cli = {
+      url = "github:GhostRack-io/ghost-cli";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    ghostd = {
+      url = "github:GhostRack-io/ghostd";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
 
   outputs =
-    { self, nixpkgs }:
+    { self, nixpkgs, ghost-cli, ghostd }:
     let
       system = "x86_64-linux";
     in
     {
-      nixosModules.ghostrack = ./modules/ghostrack.nix;
+      nixosModules.ghostrack =
+        { pkgs, ... }:
+        let
+          guestSystem = pkgs.stdenv.hostPlatform.system;
+        in
+        {
+          imports = [ ./modules/ghostrack.nix ];
+          environment.systemPackages = [
+            ghost-cli.packages.${guestSystem}.cli
+            ghostd.packages.${guestSystem}.ghostd
+          ];
+        };
 
       templates.app = {
         path = ./templates/app;
