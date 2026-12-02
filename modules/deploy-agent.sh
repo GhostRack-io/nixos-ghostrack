@@ -448,14 +448,34 @@ fetch_candidate() {
     printf 'machine %s login %s password ' "$cache_host" "$login"
     jq -er '.cache.password | select(test("^[A-Za-z0-9_-]{1,150}$"))' "$offer"
   } >"$RUNTIME_DIRECTORY/netrc" || return 1
-  key=$(https --netrc-file "$RUNTIME_DIRECTORY/netrc" "$key_url") || return 1
-  [[ $key =~ ^ghostrack-[0-9a-f]{32}-1:[A-Za-z0-9+/]{43}=$ ]] && make_room "$url" || return 1
-  timeout --kill-after=5s 1800s nix copy --from "$url" --to local \
+  key=$(https --netrc-file "$RUNTIME_DIRECTORY/netrc" "$key_url") || {
+    room_detail='the cache key was not fetched'
+    return 1
+  }
+  [[ $key =~ ^ghostrack-[0-9a-f]{32}-1:[A-Za-z0-9+/]{43}=$ ]] || {
+    room_detail='the cache key is not valid'
+    return 1
+  }
+  make_room "$url" || return 1
+  # Nix's last error line is the failure's detail: it names a path or a
+  # URL, never the netrc's password.
+  if ! timeout --kill-after=5s 1800s nix copy --from "$url" --to local \
     --option netrc-file "$RUNTIME_DIRECTORY/netrc" --option require-sigs true \
     --option substituters '' --option narinfo-cache-negative-ttl 0 \
-    --option trusted-public-keys "$key $GHOSTRACK_PUBLIC_CACHE_KEYS" -- "$new" >/dev/null 2>&1 &&
-    nix path-info -- "$new" >/dev/null 2>&1 &&
-    [[ -x $new/bin/switch-to-configuration && -f $new/etc/systemd/system/ghostrack-deploy.service ]]
+    --option trusted-public-keys "$key $GHOSTRACK_PUBLIC_CACHE_KEYS" -- "$new" \
+    >/dev/null 2>"$RUNTIME_DIRECTORY/fetch.err"; then
+    room_detail="nix copy: $(grep -v '^[[:space:]]*$' "$RUNTIME_DIRECTORY/fetch.err" | tail -n 1 |
+      tr -cd '[:print:]' | cut -c1-200)"
+    return 1
+  fi
+  nix path-info -- "$new" >/dev/null 2>&1 || {
+    room_detail='the copied system is not valid'
+    return 1
+  }
+  [[ -x $new/bin/switch-to-configuration && -f $new/etc/systemd/system/ghostrack-deploy.service ]] || {
+    room_detail='the copied system is not a GhostRack system'
+    return 1
+  }
 }
 
 tested_report() {

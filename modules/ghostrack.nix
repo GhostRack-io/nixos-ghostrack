@@ -1,6 +1,9 @@
 { lib, ... }:
 {
-  imports = [ ./deploy.nix ];
+  imports = [
+    ./deploy.nix
+    ./register-store.nix
+  ];
 
   # The platform deploys and reinstalls through this agent.
   services.ghostrack-deploy.enable = lib.mkDefault true;

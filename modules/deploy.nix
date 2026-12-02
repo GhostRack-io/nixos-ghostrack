@@ -51,13 +51,17 @@ in
     systemd.services.ghostrack-deploy = {
       description = "Apply GhostRack NixOS deployments";
       wantedBy = [ "multi-user.target" ];
-      wants = [ "network-online.target" ];
       after = [
         "ghostrack-register-store.service"
         "network-online.target"
         "nix-daemon.socket"
       ];
-      requires = [ "nix-daemon.socket" ];
+      # Wants, not Requires: a switch that restarts the socket must not stop
+      # the agent that runs the switch.
+      wants = [
+        "network-online.target"
+        "nix-daemon.socket"
+      ];
       # The agent runs the switch itself. Restarting it during `switch`
       # would kill the deployment that is applying the new system.
       restartIfChanged = false;

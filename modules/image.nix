@@ -14,46 +14,6 @@
     pkgs.openssh
   ];
 
-  systemd.services.ghostrack-register-store = {
-    description = "Register the image's Nix store";
-    unitConfig = {
-      DefaultDependencies = false;
-      ConditionPathExists = "/nix-path-registration";
-    };
-    wantedBy = [ "sysinit.target" ];
-    requiredBy = [
-      "sshd.service"
-      "nix-daemon.service"
-      "nix-daemon.socket"
-    ];
-    before = [
-      "sysinit.target"
-      "shutdown.target"
-      "sshd.service"
-      "nix-daemon.service"
-      "nix-daemon.socket"
-    ];
-    after = [ "local-fs.target" ];
-    conflicts = [ "shutdown.target" ];
-    restartIfChanged = false;
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-    };
-    script = ''
-      set -eu
-      nix_store=${lib.getExe' config.nix.package.out "nix-store"}
-      nix_env=${lib.getExe' config.nix.package.out "nix-env"}
-      profile=/nix/var/nix/profiles/system
-
-      "$nix_store" --load-db < /nix-path-registration
-      if ! active=$(readlink -e "$profile") || ! "$nix_store" --query --hash "$active" >/dev/null; then
-        "$nix_env" --profile "$profile" --set /run/current-system
-      fi
-      rm /nix-path-registration
-    '';
-  };
-
   system.build.ghostrackTarball = pkgs.callPackage "${modulesPath}/../lib/make-system-tarball.nix" {
     fileName = "nixos-ghostrack";
     compressCommand = "zstd -T4 -19";
