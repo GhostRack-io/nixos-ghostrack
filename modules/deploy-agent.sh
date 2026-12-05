@@ -411,6 +411,7 @@ make_room() {
   local url=$1 status=0 generation missing=0 free=0 need=0
   timeout --kill-after=5s 300s nix path-info --store "$url" --recursive --size \
     --option netrc-file "$RUNTIME_DIRECTORY/netrc" --option narinfo-cache-negative-ttl 0 \
+    --option download-attempts 10 \
     -- "$new" >"$RUNTIME_DIRECTORY/closure" 2>/dev/null || status=2
   if ((status == 0)); then room || status=$?; fi
   if ((status == 1)); then
@@ -439,6 +440,8 @@ make_room() {
   return 1
 }
 
+# A cache node answers a miss it is still fetching 503 after 5 s and Nix
+# tries again: ten attempts give a cold miss about two minutes.
 fetch_candidate() {
   local offer=$1 url key_url login key
   url=$(jq -er '.cache.url' "$offer") && key_url=$(jq -er '.cache.public_key_url' "$offer") &&
@@ -462,6 +465,7 @@ fetch_candidate() {
   if ! timeout --kill-after=5s 1800s nix copy --from "$url" --to local \
     --option netrc-file "$RUNTIME_DIRECTORY/netrc" --option require-sigs true \
     --option substituters '' --option narinfo-cache-negative-ttl 0 \
+    --option download-attempts 10 \
     --option trusted-public-keys "$key $GHOSTRACK_PUBLIC_CACHE_KEYS" -- "$new" \
     >/dev/null 2>"$RUNTIME_DIRECTORY/fetch.err"; then
     room_detail="nix copy: $(grep -v '^[[:space:]]*$' "$RUNTIME_DIRECTORY/fetch.err" | tail -n 1 |
