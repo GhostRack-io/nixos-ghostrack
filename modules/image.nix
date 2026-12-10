@@ -9,10 +9,7 @@
   imports = [ "${modulesPath}/profiles/minimal.nix" ];
 
   system.stateVersion = "26.11";
-  environment.systemPackages = [
-    pkgs.curl
-    pkgs.openssh
-  ];
+  environment.systemPackages = [ pkgs.openssh ];
 
   system.build.ghostrackTarball = pkgs.callPackage "${modulesPath}/../lib/make-system-tarball.nix" {
     fileName = "nixos-ghostrack";

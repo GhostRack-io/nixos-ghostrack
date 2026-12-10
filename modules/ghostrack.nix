@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ lib, pkgs, ... }:
 {
   imports = [
     ./deploy.nix
@@ -22,6 +22,13 @@
   };
   systemd.network.enable = false;
   environment.etc.hosts.enable = false;
+
+  # Use the stock login profile in the image and in switched configurations.
+  environment.etc."profile.d/ghostrack-network.sh".source = ./guest-login.sh;
+  environment.systemPackages = [ pkgs.curl ];
+  programs.bash.loginShellInit = ''
+    . /etc/profile.d/ghostrack-network.sh
+  '';
 
   # The platform writes root's authorized_keys before starting the guest.
   services.openssh = {
