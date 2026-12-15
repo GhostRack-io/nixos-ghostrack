@@ -25,6 +25,9 @@
 
   # Use the stock login profile in the image and in switched configurations.
   environment.etc."profile.d/ghostrack-network.sh".source = ./guest-login.sh;
+  systemd.tmpfiles.rules = [
+    "C- /run/ghostrack-instance-id 0444 root root - /sys/class/dmi/id/product_uuid"
+  ];
   environment.systemPackages = [ pkgs.curl ];
   programs.bash.loginShellInit = ''
     . /etc/profile.d/ghostrack-network.sh
