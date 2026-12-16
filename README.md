@@ -56,3 +56,12 @@ only need the root filesystem, `nix build .#imageTarball` produces
 The flake source is available under [MIT](LICENSE-MIT) or
 [Apache 2.0](LICENSE-APACHE), at your option. Packages in the image are
 provided under their respective licenses.
+
+### Stock release floor proof
+
+The [container-images CI](https://github.com/GhostRack-io/container-images) runs
+`tests/floor/run.py` from the exact public base it fetched. It builds the lock
+candidate in a disposable KVM builder and tests its OCI layers with the signed
+platform kernel on a 256 MiB, 4 GiB, x86-64-v1 guest. It emits the exact
+OCI archive and lock evidence for that release. The existing lock publisher
+runs after the platform commits the candidate to stock.
