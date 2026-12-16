@@ -16,7 +16,14 @@ cp -a previous/. candidate/
 
 verify_nix_sandbox "path:$scratch/previous"
 if [[ $target != "$original" ]]; then
-    (cd candidate && nix flake update nixpkgs --refresh)
+    # The hosted controller already resolved the supported branch. Fetch its
+    # exact commit here so the isolated guest never resolves the branch again.
+    pin=$(nix flake metadata --json --no-write-lock-file "github:NixOS/nixpkgs/$target" |
+        jq -ce --arg target "$target" '
+            .locked | select(.type == "github" and .owner == "NixOS" and .repo == "nixpkgs" and .rev == $target)
+            | {lastModified, narHash, owner, repo, rev, type}
+        ')
+    jq --argjson pin "$pin" '.nodes.nixpkgs.locked = $pin' previous/flake.lock > candidate/flake.lock
 fi
 verify_tree() {
     local changes status=0
