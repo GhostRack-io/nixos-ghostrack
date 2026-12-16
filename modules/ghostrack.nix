@@ -16,9 +16,12 @@
     interval = lib.mkDefault "daily";
   };
   systemd.timers = lib.mkIf config.services.fstrim.enable {
-    fstrim.timerConfig = {
-      RandomizedDelaySec = lib.mkDefault "100min";
-      Persistent = lib.mkDefault true;
+    fstrim = {
+      description = lib.mkDefault "Discard unused filesystem blocks";
+      timerConfig = {
+        RandomizedDelaySec = lib.mkDefault "100min";
+        Persistent = lib.mkDefault true;
+      };
     };
   };
 
