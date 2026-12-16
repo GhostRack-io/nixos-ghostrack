@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 {
   imports = [
     ./deploy.nix
@@ -10,6 +10,17 @@
 
   boot.isContainer = true;
   boot.loader.initScript.enable = true;
+
+  services.fstrim = {
+    enable = lib.mkDefault true;
+    interval = lib.mkDefault "daily";
+  };
+  systemd.timers = lib.mkIf config.services.fstrim.enable {
+    fstrim.timerConfig = {
+      RandomizedDelaySec = lib.mkDefault "100min";
+      Persistent = lib.mkDefault true;
+    };
+  };
 
   # The platform initializes eth0 and bind mounts its network configuration.
   networking = {
