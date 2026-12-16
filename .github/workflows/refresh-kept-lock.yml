@@ -1,0 +1,58 @@
+name: Publish the tested NixOS lock
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Primary stock refresh run UUID
+        required: true
+        type: string
+      lock_base64:
+        description: Exact tested flake.lock in base64
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: publish-kept-nixos-lock
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'GhostRack-io/nixos-ghostrack'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    environment: nixos-lock-publisher
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: GhostRack-io/nixos-ghostrack
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify the pinned GhostRack CLI
+        shell: bash
+        env:
+          GHOST_VERSION: ${{ vars.PUBLISHER_CLI_VERSION }}
+          GHOST_SHA256: ${{ vars.PUBLISHER_CLI_SHA256 }}
+        run: |
+          set -euo pipefail
+          [[ "$GHOST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$GHOST_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          install -d -m 700 "$RUNNER_TEMP/kept-cli"
+          cd "$RUNNER_TEMP/kept-cli"
+          curl --disable --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --max-filesize 104857600 --connect-timeout 10 --max-time 60 --output ghost.tar.gz \
+            "https://github.com/GhostRack-io/ghost-cli/releases/download/v$GHOST_VERSION/ghost_${GHOST_VERSION}_linux_x64.tar.gz"
+          printf '%s  ghost.tar.gz\n' "$GHOST_SHA256" | sha256sum --check --strict --quiet
+          tar -xzf ghost.tar.gz --no-same-owner --no-same-permissions bin/ghost lib/ghostrack/cli-release
+          test -x bin/ghost
+      - name: Reconcile the primary stock receipt and public main
+        shell: bash
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+          LOCK_BASE64: ${{ inputs.lock_base64 }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PUBLISHER_SEED: ${{ secrets.PUBLISHER_SEED }}
+        run: |
+          set -euo pipefail
+          timeout --kill-after=5s 420s python3 -I scripts/publish-kept-lock.py
