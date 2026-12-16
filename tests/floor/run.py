@@ -24,6 +24,7 @@ DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 MAX_LOCK = 16 * 1024
 MAX_IMAGE = 2 * 1024**3
 NIXPKGS = {"type": "github", "owner": "NixOS", "repo": "nixpkgs"}
+METADATA_TOKEN = os.environ.pop("NIXOS_METADATA_TOKEN", "")
 
 
 def sha(raw):
@@ -72,9 +73,11 @@ def check_lock(old, new, upstream):
 
 
 def github(repo, path):
-    request = urllib.request.Request(f"https://api.github.com/repos/{repo}/{path}",
-                                     headers={"Accept": "application/vnd.github+json",
-                                              "User-Agent": "GhostRack-container-images"})
+    check(repo == "NixOS/nixpkgs", "unexpected metadata repository")
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "GhostRack-container-images"}
+    request = urllib.request.Request(f"https://api.github.com/repos/{repo}/{path}", headers=headers)
+    if METADATA_TOKEN:
+        request.add_unredirected_header("Authorization", f"Bearer {METADATA_TOKEN}")
     with urllib.request.urlopen(request, timeout=30) as response:
         maximum = 2 * 1024**2
         raw = response.read(maximum + 1)
