@@ -145,12 +145,11 @@ if [ -z "${GHOSTRACK_NETWORK_SHOWN:-}" ]; then
                 # Remove terminal controls and bidirectional formatting.
                 gsub(/[\001-\037\177]/, "", value)
                 gsub(/\302[\200-\237]|\330\234|\342\200[\216\217\250-\256]|\342\201[\246-\257]/, "", value)
+                # Show any other non-ASCII character as ?: a console font may lack it.
+                gsub(/[\300-\377][\200-\277]*/, "?", value)
+                gsub(/[\200-\377]/, "?", value)
                 limit=(label == "Forwards") ? 2048 : 256
-                if (length(value) > limit) {
-                    end=limit
-                    while (substr(value, end+1, 1) ~ /[\200-\277]/) end--
-                    value=substr(value, 1, end)
-                }
+                if (length(value) > limit) value=substr(value, 1, limit)
                 if (value != "") printf "  %-16s%s\n", label, value
             }
             NR <= 2 { field[NR]=$0; next }
