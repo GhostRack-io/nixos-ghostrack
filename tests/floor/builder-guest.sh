@@ -54,6 +54,13 @@ zstd -dc -- "$archive" | tar -tvf - | awk '
 test -s result/system
 nix eval --no-update-lock-file --raw \
     "path:$scratch/candidate#nixosConfigurations.ghostrack.config.system.nixos.version" >result/version
+# The machine configurations pin their own package versions through package
+# arguments. Evaluating them catches a nixpkgs change that drops one.
+machines=(radicle-seed)
+for machine in "${machines[@]}"; do
+    nix eval --no-update-lock-file --raw \
+        "path:$scratch/candidate#nixosConfigurations.$machine.config.system.build.toplevel.drvPath" >/dev/null
+done
 cp -- candidate/flake.lock candidate/modules/deploy-agent.sh result/
 if ! command -v podman >/dev/null; then
     apt-get update -q

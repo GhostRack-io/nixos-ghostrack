@@ -30,6 +30,9 @@
       # The Radicle packages at pinned versions, with our patches.
       overlays.radicle = import ./radicle/packages.nix;
 
+      # A public Radicle seed with its website and search.
+      nixosModules.radicle-seed = ./radicle/seed.nix;
+
       templates.app = {
         path = ./templates/app;
         description = "A NixOS service in a GhostRack container";
@@ -40,6 +43,15 @@
         modules = [
           self.nixosModules.ghostrack
           ./modules/image.nix
+        ];
+      };
+
+      nixosConfigurations.radicle-seed = nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [
+          self.nixosModules.ghostrack
+          self.nixosModules.radicle-seed
+          ./machines/radicle-seed.nix
         ];
       };
 

@@ -37,6 +37,18 @@ ghost nixos deploy "$INSTANCE" --configuration app
 ghost nixos rollback "$INSTANCE" "$GENERATION"
 ```
 
+## Radicle seed
+
+`nixosConfigurations.radicle-seed` is GhostRack's public Radicle seed. Its
+module, `nixosModules.radicle-seed`, runs `radicle-node`, `radicle-httpd`
+with the explorer behind nginx, and `radicle-search` with Meilisearch. The
+`overlays.radicle` overlay pins every Radicle package version and adds the
+patches in [radicle/patches](radicle/patches).
+
+The secrets go in `/var/lib/radicle-secrets`: the node's private key as
+`radicle` and the Meilisearch master key as `meili-master`. A unit whose
+secret is missing stays inactive.
+
 ## Build the base image locally
 
 The build script needs Nix, Zstandard, and Podman.
