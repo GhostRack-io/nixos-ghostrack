@@ -53,6 +53,7 @@ let
     postInstall = (old.postInstall or "") + ''
       install -m 0644 ${./explorer/node-avatar.svg} $out/node-avatar.svg
       install -m 0644 ${./explorer/node-banner.svg} $out/node-banner.svg
+      install -m 0644 ${./explorer/robots.txt} $out/robots.txt
     '';
   });
 
