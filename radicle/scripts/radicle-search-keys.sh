@@ -15,7 +15,7 @@ master=${master//\"/\\\"}
 # The master key goes to curl on stdin, never on its command line.
 meili() {
   printf 'header = "Authorization: Bearer %s"\n' "$master" |
-    curl -sS --fail -m 10 -K - -H 'Content-Type: application/json' "$@"
+    curl -sS -m 10 -K - -H 'Content-Type: application/json' "$@"
 }
 
 ready=
@@ -31,15 +31,32 @@ if [[ -z $ready ]]; then
   exit 1
 fi
 
+# A key is created only when Meilisearch says it does not exist. Any other
+# answer is retried a few times, as Meilisearch can be slow while it indexes.
 key() {
-  local uid=$1 description=$2 actions=$3 body
-  if ! body=$(meili "$url/keys/$uid" 2>/dev/null); then
-    body=$(jq -n --arg uid "$uid" --arg description "$description" --arg index "$index" \
-      --argjson actions "$actions" \
-      '{uid: $uid, description: $description, actions: $actions, indexes: [$index], expiresAt: null}')
-    body=$(meili -X POST --data-binary "$body" "$url/keys")
-  fi
-  jq -er .key <<<"$body"
+  local uid=$1 description=$2 actions=$3 response status body
+  for _ in 1 2 3 4 5; do
+    response=$(meili -w '\n%{http_code}' "$url/keys/$uid") || response=$'\n000'
+    status=${response##*$'\n'}
+    body=${response%$'\n'*}
+    case $status in
+      200)
+        jq -er .key <<<"$body"
+        return
+        ;;
+      404)
+        body=$(jq -n --arg uid "$uid" --arg description "$description" --arg index "$index" \
+          --argjson actions "$actions" \
+          '{uid: $uid, description: $description, actions: $actions, indexes: [$index], expiresAt: null}')
+        meili --fail -X POST --data-binary "$body" "$url/keys" | jq -er .key
+        return
+        ;;
+    esac
+    echo "reading key $uid: HTTP $status, retrying" >&2
+    sleep 3
+  done
+  echo "reading key $uid failed" >&2
+  return 1
 }
 
 search_key=$(key "$search_uid" "radicle-httpd" '["search"]')
