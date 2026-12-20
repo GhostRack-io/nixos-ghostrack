@@ -1,0 +1,77 @@
+# The Radicle packages, at the versions in ./pins.nix and with our patches.
+# Builds on the nixpkgs packages and changes only what differs.
+final: prev:
+let
+  pins = import ./pins.nix;
+  explorerRepo = pins.radicle-explorer-repo;
+in
+{
+  radicle-node =
+    (prev.radicle-node.override {
+      inherit (pins.radicle-node) version srcHash cargoHash;
+    }).overrideAttrs
+      (old: {
+        patches = (old.patches or [ ]) ++ [
+          # Refuse a fetch whose remote sent no canonical rad/id instead of
+          # panicking the worker.
+          ./patches/heartwood-missing-rad-id.patch
+          # Upstream 2f930e3561: terminate transports whose socket is dead.
+          ./patches/heartwood-dead-socket.patch
+        ];
+      });
+
+  # The build of this workspace also installs radicle-search.
+  radicle-httpd = prev.radicle-httpd.overrideAttrs (old: {
+    inherit (pins.radicle-httpd) version cargoHash;
+    src = old.src.override {
+      tag = null;
+      inherit (explorerRepo) rev;
+      inherit (pins.radicle-httpd) hash;
+    };
+    # The source root is explorer/, the patch paths start above it.
+    patches = (old.patches or [ ]) ++ [ ./patches/radicle-httpd-sort-by-id.patch ];
+    patchFlags = [ "-p2" ];
+  });
+
+  radicle-explorer = prev.radicle-explorer.overrideAttrs (
+    finalAttrs: old: {
+      version = "0-unstable-${explorerRepo.date}";
+      src = old.src.override {
+        inherit (explorerRepo) rev;
+        inherit (pins.radicle-explorer) hash;
+      };
+      # buildNpmPackage takes its dependencies from its own arguments, so they
+      # are fetched again from the new source here.
+      npmDeps = final.fetchNpmDeps {
+        name = "${finalAttrs.pname}-${finalAttrs.version}-npm-deps";
+        inherit (finalAttrs) src;
+        hash = pins.radicle-explorer.npmDepsHash;
+      };
+      patches = (old.patches or [ ]) ++ [ ./patches/radicle-explorer-sort-all-by-activity.patch ];
+    }
+  );
+
+  radicle-ci-broker = prev.radicle-ci-broker.overrideAttrs (old: {
+    inherit (pins.radicle-ci-broker) version cargoHash;
+    src = old.src.override {
+      tag = "v${pins.radicle-ci-broker.version}";
+      inherit (pins.radicle-ci-broker) hash;
+    };
+  });
+
+  radicle-artifact = prev.radicle-artifact.overrideAttrs (old: {
+    inherit (pins.radicle-artifact) version cargoHash;
+    src = old.src.override {
+      inherit (pins.radicle-artifact) seed hash;
+      tag = "releases/${pins.radicle-artifact.version}";
+    };
+  });
+
+  meilisearch = prev.meilisearch.overrideAttrs (old: {
+    inherit (pins.meilisearch) version cargoHash;
+    src = old.src.override {
+      tag = null;
+      inherit (pins.meilisearch) rev hash;
+    };
+  });
+}

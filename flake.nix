@@ -27,6 +27,9 @@
           ];
         };
 
+      # The Radicle packages at pinned versions, with our patches.
+      overlays.radicle = import ./radicle/packages.nix;
+
       templates.app = {
         path = ./templates/app;
         description = "A NixOS service in a GhostRack container";
