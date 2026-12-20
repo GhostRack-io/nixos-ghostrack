@@ -47,7 +47,9 @@ patches in [radicle/patches](radicle/patches).
 
 The secrets go in `/var/lib/radicle-secrets`: the node's private key as
 `radicle` and the Meilisearch master key as `meili-master`. A unit whose
-secret is missing stays inactive.
+secret is missing stays inactive. `radicle-search` indexes from the running
+node's database, so it needs both keys. `radicle-httpd` serves without
+search while Meilisearch is down.
 
 ## Build the base image locally
 

@@ -4,7 +4,9 @@
 # Secrets are files in /var/lib/radicle-secrets, put on the machine by hand:
 #   radicle       the node's private key
 #   meili-master  the Meilisearch master key
-# A unit that needs a missing secret stays inactive. Conditions are checked
+# A unit that needs a missing secret stays inactive. radicle-search indexes
+# from the running node's database, so it needs both keys. radicle-httpd
+# serves without search while Meilisearch is down. Conditions are checked
 # only when a unit starts, so start the units once their secrets are in place.
 {
   config,
@@ -315,13 +317,13 @@ in
           "radicle-node.service"
           "radicle-search-keys.service"
         ];
-        wants = [ "radicle-node.service" ];
-        requires = [ "radicle-search-keys.service" ];
-        wantedBy = [ "multi-user.target" ];
-        unitConfig.ConditionPathExists = [
-          radicleKey
-          meiliKey
+        # Search is optional: without its keys, httpd serves from storage.
+        wants = [
+          "radicle-node.service"
+          "radicle-search-keys.service"
         ];
+        wantedBy = [ "multi-user.target" ];
+        unitConfig.ConditionPathExists = radicleKey;
         environment = {
           RUST_LOG = "warn";
           # SQLite spills sorts to temporary files: keep them in RAM.
@@ -329,7 +331,7 @@ in
         };
         serviceConfig = {
           ExecStart = "${lib.getExe' httpd "radicle-httpd"} --listen 127.0.0.1:${toString httpdPort}";
-          EnvironmentFile = "${keysDir}/httpd.env";
+          EnvironmentFile = "-${keysDir}/httpd.env";
           RuntimeDirectory = [ "radicle-httpd" ];
           LimitNOFILE = 65536;
           Restart = "always";
@@ -348,9 +350,14 @@ in
           "meilisearch.service"
           "radicle-search-keys.service"
         ];
+        wants = [ "radicle-node.service" ];
         requires = [ "radicle-search-keys.service" ];
         wantedBy = [ "multi-user.target" ];
-        unitConfig.ConditionPathExists = meiliKey;
+        # It reads node.db, which exists only once the node has run.
+        unitConfig.ConditionPathExists = [
+          radicleKey
+          meiliKey
+        ];
         environment.RUST_LOG = "info";
         serviceConfig = {
           ExecStart = lib.getExe' httpd "radicle-search";
@@ -366,7 +373,12 @@ in
       listenAddress = "127.0.0.1";
       listenPort = 7700;
       masterKeyFile = meiliKey;
-      settings.env = "production";
+      settings = {
+        env = "production";
+        # Indexing takes two thirds of the RAM and half the CPUs by default.
+        max_indexing_memory = "1 GiB";
+        max_indexing_threads = 1;
+      };
     };
     systemd.services.meilisearch.unitConfig.ConditionPathExists = meiliKey;
 
@@ -492,9 +504,11 @@ in
                 proxy_read_timeout 600s;
                 client_max_body_size 64m;
             }
+            # Blobs go out at the client's pace, never spooled into /run.
             location /raw/ {
                 proxy_pass http://127.0.0.1:${toString httpdPort};
                 proxy_set_header Host $host;
+                proxy_max_temp_file_size 0;
             }
             location /assets/ { expires 30d; add_header Cache-Control "public, immutable"; }
             location = /index.html { add_header Cache-Control "no-cache"; }

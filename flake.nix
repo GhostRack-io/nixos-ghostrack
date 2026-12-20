@@ -56,5 +56,10 @@
       };
 
       packages.${system}.imageTarball = self.nixosConfigurations.ghostrack.config.system.build.ghostrackTarball;
+
+      checks.${system}.radicle-seed = import ./tests/radicle-seed.nix {
+        inherit (self.nixosConfigurations.radicle-seed) config pkgs;
+        inherit (nixpkgs) lib;
+      };
     };
 }
