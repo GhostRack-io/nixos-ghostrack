@@ -13,7 +13,7 @@
   # built from the same commit.
   radicle-explorer-repo = {
     rev = "442e58780f5b2d704aa63f0887c0b177a39391be";
-    date = "2026-11-18";
+    date = "2026-11-17";
   };
   radicle-httpd = {
     version = "0.30.0";
