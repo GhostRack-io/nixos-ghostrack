@@ -2,6 +2,7 @@
 {
   imports = [
     ./deploy.nix
+    ./monitor-node.nix
     ./register-store.nix
   ];
 

@@ -82,6 +82,14 @@
           inherit (self.nixosConfigurations.radicle-seed) config pkgs;
           inherit (nixpkgs) lib;
         };
+        monitor-node = import ./tests/monitor-node.nix {
+          inherit (self.nixosConfigurations.radicle-seed) config pkgs;
+          inherit (nixpkgs) lib;
+        };
+        monitor-node-ci = import ./tests/monitor-node.nix {
+          inherit (self.nixosConfigurations.radicle-ci) config pkgs;
+          inherit (nixpkgs) lib;
+        };
         radicle-ci = import ./tests/radicle-ci.nix {
           inherit (self.nixosConfigurations.radicle-ci) config pkgs;
           inherit (nixpkgs) lib;

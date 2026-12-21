@@ -5,6 +5,7 @@ let
 in
 {
   services.ghostrack-ci-node.enable = true;
+  services.ghostrack-monitor-node.enable = true;
 
   # nixpkgs marks radicle-node insecure for private repositories, whose
   # traffic between nodes is neither encrypted nor authenticated. This node

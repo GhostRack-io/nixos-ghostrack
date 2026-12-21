@@ -9,5 +9,7 @@
     hostName = "radicle.ghostrack.io";
   };
 
+  services.ghostrack-monitor-node.enable = true;
+
   system.stateVersion = "26.11";
 }
