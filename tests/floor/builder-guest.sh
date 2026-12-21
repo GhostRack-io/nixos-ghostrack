@@ -56,7 +56,7 @@ nix eval --no-update-lock-file --raw \
     "path:$scratch/candidate#nixosConfigurations.ghostrack.config.system.nixos.version" >result/version
 # The machine configurations pin their own package versions through package
 # arguments. Evaluating them catches a nixpkgs change that drops one.
-machines=(radicle-seed)
+machines=(radicle-seed radicle-ci)
 for machine in "${machines[@]}"; do
     nix eval --no-update-lock-file --raw \
         "path:$scratch/candidate#nixosConfigurations.$machine.config.system.build.toplevel.drvPath" >/dev/null

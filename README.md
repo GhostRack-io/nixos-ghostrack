@@ -51,6 +51,14 @@ secret is missing stays inactive. `radicle-search` indexes from the running
 node's database, so it needs both keys. `radicle-httpd` serves without
 search while Meilisearch is down.
 
+## Radicle CI node
+
+`nixosConfigurations.radicle-ci` is the CI node of GhostRack's Radicle CI.
+It runs the `nixosModules.ci-node` module of
+[radicle-ci](https://github.com/GhostRack-io/radicle-ci) with the Radicle
+packages of `overlays.radicle`. The CI app writes the node's key, configs and
+registration. Until they are in place every unit stays inactive.
+
 ## Build the base image locally
 
 The build script needs Nix, Zstandard, and Podman.

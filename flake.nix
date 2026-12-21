@@ -7,10 +7,19 @@
       url = "github:GhostRack-io/ghostd";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    radicle-ci = {
+      url = "github:GhostRack-io/radicle-ci";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
-    { self, nixpkgs, ghostd }:
+    {
+      self,
+      nixpkgs,
+      ghostd,
+      radicle-ci,
+    }:
     let
       system = "x86_64-linux";
     in
@@ -55,11 +64,28 @@
         ];
       };
 
+      # The Radicle CI node of the GhostRack CI app.
+      nixosConfigurations.radicle-ci = nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [
+          self.nixosModules.ghostrack
+          { nixpkgs.overlays = [ self.overlays.radicle ]; }
+          radicle-ci.nixosModules.ci-node
+          ./machines/radicle-ci.nix
+        ];
+      };
+
       packages.${system}.imageTarball = self.nixosConfigurations.ghostrack.config.system.build.ghostrackTarball;
 
-      checks.${system}.radicle-seed = import ./tests/radicle-seed.nix {
-        inherit (self.nixosConfigurations.radicle-seed) config pkgs;
-        inherit (nixpkgs) lib;
+      checks.${system} = {
+        radicle-seed = import ./tests/radicle-seed.nix {
+          inherit (self.nixosConfigurations.radicle-seed) config pkgs;
+          inherit (nixpkgs) lib;
+        };
+        radicle-ci = import ./tests/radicle-ci.nix {
+          inherit (self.nixosConfigurations.radicle-ci) config pkgs;
+          inherit (nixpkgs) lib;
+        };
       };
     };
 }
