@@ -477,11 +477,14 @@ in
         # The API cache and proxy buffers stay in RAM, off the disk.
         proxy_cache_path ${nginxCache}/radicle levels=1:2 keys_zone=radicle:50m max_size=512m inactive=7d use_temp_path=off;
         proxy_temp_path ${nginxCache}/tmp;
+        # Crawlers that ignore robots.txt and reload every page uncached.
+        map $http_user_agent $blocked_crawler { default 0; ~*ExaSearchBot 1; }
         server {
             listen 80 default_server;
             listen [::]:80 default_server;
             server_name ${cfg.hostName} _;
             root ${explorer};
+            if ($blocked_crawler) { return 403; }
             location /api/ {
                 proxy_pass http://127.0.0.1:${toString httpdPort};
                 proxy_set_header Host $host;
