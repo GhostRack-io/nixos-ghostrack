@@ -298,10 +298,12 @@ in
         LimitNOFILE = 65536;
         RuntimeDirectory = [ "radicle-node" ];
         RuntimeDirectoryPreserve = "yes";
-        # Run outside the chroot, as root, before the node starts.
+        # Run as the node's user inside its chroot, which owns the state
+        # directory. A root ("+") step still resolves names in the chroot,
+        # which has no /etc/passwd.
         ExecStartPre = [
-          "+${pkgs.coreutils}/bin/install -d -o radicle -g radicle ${home}/node"
-          "+${pkgs.coreutils}/bin/ln -sfn ${nodeRuntime}/node.db ${home}/node/node.db"
+          "${pkgs.coreutils}/bin/mkdir -p ${home}/node"
+          "${pkgs.coreutils}/bin/ln -sfn ${nodeRuntime}/node.db ${home}/node/node.db"
         ];
       };
     };
