@@ -75,6 +75,16 @@
         ];
       };
 
+      # A Radicle Artifact node of the GhostRack CI app.
+      nixosConfigurations.radicle-artifact = nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [
+          self.nixosModules.ghostrack
+          radicle-ci.nixosModules.artifact-node
+          ./machines/radicle-artifact.nix
+        ];
+      };
+
       # A renter-style app that shows its container's status and Nix state.
       nixosConfigurations.test-app = nixpkgs.lib.nixosSystem {
         inherit system;
@@ -100,8 +110,16 @@
           inherit (self.nixosConfigurations.radicle-ci) config pkgs;
           inherit (nixpkgs) lib;
         };
+        monitor-node-artifact = import ./tests/monitor-node.nix {
+          inherit (self.nixosConfigurations.radicle-artifact) config pkgs;
+          inherit (nixpkgs) lib;
+        };
         radicle-ci = import ./tests/radicle-ci.nix {
           inherit (self.nixosConfigurations.radicle-ci) config pkgs;
+          inherit (nixpkgs) lib;
+        };
+        radicle-artifact = import ./tests/radicle-artifact.nix {
+          inherit (self.nixosConfigurations.radicle-artifact) config pkgs;
           inherit (nixpkgs) lib;
         };
       };

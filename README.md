@@ -59,6 +59,17 @@ It runs the `nixosModules.ci-node` module of
 packages of `overlays.radicle`. The CI app writes the node's key, configs and
 registration. Until they are in place every unit stays inactive.
 
+## Radicle Artifact node
+
+`nixosConfigurations.radicle-artifact` is an artifact node of GhostRack's
+Radicle CI: it stores build artifacts and serves them over HTTP, iroh and
+IPFS. It runs the `nixosModules.artifact-node` module of
+[radicle-ci](https://github.com/GhostRack-io/radicle-ci). One configuration
+serves every node. A node's settings go in
+`/var/lib/ghostrack-artifact-node/node.toml` and its secrets in
+`/var/lib/ghostrack-artifact-secrets`. Until `node.toml` is in place the
+unit stays inactive.
+
 ## Test app
 
 `nixosConfigurations.test-app` serves its container's status and Nix state
