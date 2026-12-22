@@ -59,6 +59,24 @@ It runs the `nixosModules.ci-node` module of
 packages of `overlays.radicle`. The CI app writes the node's key, configs and
 registration. Until they are in place every unit stays inactive.
 
+## Test app
+
+`nixosConfigurations.test-app` serves its container's status and Nix state
+on port 80: the current and booted systems, generations, closure, versions,
+substituters and the deploy agent's unit state. The same data is at
+`/nix.json`. The page and JSON refresh once a minute and are public: they
+show substituter hosts and the names of trusted keys, nothing secret.
+
+```sh
+ghost nixos deploy "$INSTANCE" --flake github:GhostRack-io/nixos-ghostrack#test-app
+```
+
+Give the container an HTTP proxy name that points at guest port 80. On a
+shared-IP container, forward a public port to guest port 80 first, for
+example `ghost instance ports "$INSTANCE" set 2941=80`, and route to that
+port. The renderer's tests run with
+`python3 -I -m unittest discover -s tests/test-app`.
+
 ## Build the base image locally
 
 The build script needs Nix, Zstandard, and Podman.

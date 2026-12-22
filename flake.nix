@@ -75,6 +75,16 @@
         ];
       };
 
+      # A renter-style app that shows its container's status and Nix state.
+      nixosConfigurations.test-app = nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [
+          self.nixosModules.ghostrack
+          ./machines/test-app/configuration.nix
+          { system.configurationRevision = self.rev or self.dirtyRev or null; }
+        ];
+      };
+
       packages.${system}.imageTarball = self.nixosConfigurations.ghostrack.config.system.build.ghostrackTarball;
 
       checks.${system} = {
