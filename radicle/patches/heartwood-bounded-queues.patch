@@ -1,20 +1,51 @@
-Subject: [PATCH] node: Keep the action queue and the relay map bounded
+Subject: [PATCH] node: Keep the action queue, write buffers and relay map bounded
 
-A seed with hundreds of peers held 1.2 GB in one allocation: the wire's
-action queue. `Wire::next` turns all of the service's pending I/O into
-reactor actions at once, so a relay to every peer can queue hundreds of
-thousands of them. `VecDeque` keeps its largest capacity, and
-`Action::RegisterTransport` holds a whole transport inline, so every
-slot of the queue takes a transport's size (2336 bytes here), even for
-`Send` and `SetTimer`.
+A seed with hundreds of peers held several GB after peers subscribed. A
+subscribe is answered with every stored announcement the filter matches,
+written to the peer at once, and none of the containers involved give
+memory back:
 
-- Box the transport in `Action::RegisterTransport`.
-- Shrink the action queue back once it has drained.
+- `Wire::next` turns all of the service's pending I/O into reactor
+  actions at once, so the action queue can reach millions of entries.
+  `VecDeque` keeps its largest capacity, and `Action::RegisterTransport`
+  held a whole transport inline, so every slot took a transport's size
+  (2336 bytes here), even for `Send` and `SetTimer`. Box the transport,
+  and shrink the queue once it is at most a quarter full.
+- A transport's write buffer grows to whatever was queued for its peer
+  and kept that capacity for the life of the connection. Shrink it to
+  64 KiB once it has been sent.
 - `Service::relayed_by` gained an entry for every announcement relayed and
   never lost one. Take an announcement's relayers out when it is relayed,
   the only place they are read, and clear the map if it still reaches
   65536 entries (a node that stores announcements without relaying them).
 
+diff -ruN a/crates/radicle-node/src/reactor/transport.rs b/crates/radicle-node/src/reactor/transport.rs
+--- a/crates/radicle-node/src/reactor/transport.rs
++++ b/crates/radicle-node/src/reactor/transport.rs
+@@ -52,6 +52,9 @@
+     Terminated,
+ }
+ 
++/// Capacity a peer's write buffer keeps once it has been sent.
++const WRITE_BUFFER_RETAINED: usize = 64 * 1024;
++
+ /// Transport is an adaptor around a specific [`Session`] (implementing
+ /// session management, including optional handshake, encoding, etc.) to be used
+ /// as a transport resource in a [`crate::reactor::Reactor`].
+@@ -263,6 +266,13 @@
+                 n += match self.session.write(slice) {
+                     Ok(n) => {
+                         self.write_buffer.drain(..n);
++                        // A peer's buffer grows to whatever was queued for it
++                        // (all stored gossip on a subscribe); give it back once sent.
++                        if self.write_buffer.is_empty()
++                            && self.write_buffer.capacity() > WRITE_BUFFER_RETAINED
++                        {
++                            self.write_buffer.shrink_to(WRITE_BUFFER_RETAINED);
++                        }
+                         n
+                     }
+                     Err(err) if err.kind() == Interrupted => 0,
 diff -ruN a/crates/radicle-node/src/reactor.rs b/crates/radicle-node/src/reactor.rs
 --- a/crates/radicle-node/src/reactor.rs
 +++ b/crates/radicle-node/src/reactor.rs
@@ -65,16 +96,19 @@ diff -ruN a/crates/radicle-node/src/wire.rs b/crates/radicle-node/src/wire.rs
                          }
                          Err(err) => {
                              logger::establish_connection(&addr, &err);
-@@ -1081,10 +1083,19 @@
+@@ -1081,10 +1083,22 @@
                  }
              }
          }
 -        self.actions.pop_front()
 +        let action = self.actions.pop_front();
-+        // A burst (a relay to every peer) can queue hundreds of thousands of
-+        // actions; give the memory back once the queue has drained.
-+        if self.actions.is_empty() && self.actions.capacity() > ACTIONS_RETAINED {
-+            self.actions.shrink_to(ACTIONS_RETAINED);
++        // A burst (a relay to every peer) can queue millions of actions, and a
++        // busy queue may never be empty: give the memory back once it is mostly
++        // drained.
++        let capacity = self.actions.capacity();
++        if capacity > ACTIONS_RETAINED && self.actions.len() <= capacity / 4 {
++            self.actions
++                .shrink_to((self.actions.len() * 2).max(ACTIONS_RETAINED));
 +        }
 +        action
      }
