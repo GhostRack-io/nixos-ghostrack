@@ -17,6 +17,9 @@ in
           ./patches/heartwood-missing-rad-id.patch
           # Upstream 2f930e3561: terminate transports whose socket is dead.
           ./patches/heartwood-dead-socket.patch
+          # Keep the wire's action queue and the relay map bounded (1.2 GB
+          # held after a relay burst on a seed with hundreds of peers).
+          ./patches/heartwood-bounded-queues.patch
         ];
       });
 
