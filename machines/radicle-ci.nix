@@ -4,7 +4,13 @@ let
   pins = import ../radicle/pins.nix;
 in
 {
+  imports = [ ../modules/radicle-node-db.nix ];
+
   services.ghostrack-ci-node.enable = true;
+  services.ghostrack-radicle-node-db = {
+    enable = true;
+    nodeDirectory = "/home/radicle/.radicle/node";
+  };
   services.ghostrack-monitor-node.enable = true;
 
   # nixpkgs marks radicle-node insecure for private repositories, whose

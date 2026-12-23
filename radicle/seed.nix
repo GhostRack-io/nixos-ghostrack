@@ -22,7 +22,7 @@ let
   secrets = "/var/lib/radicle-secrets";
   radicleKey = "${secrets}/radicle";
   meiliKey = "${secrets}/meili-master";
-  # node.db and its WAL rebuild from gossip, so they live in RAM.
+  # node.db and its WAL live in RAM, with a daily copy on disk.
   nodeRuntime = "/run/radicle-node";
   nginxCache = "/run/nginx-cache";
   keysDir = "/run/radicle-search-keys";
@@ -185,6 +185,8 @@ let
     };
 in
 {
+  imports = [ ../modules/radicle-node-db.nix ];
+
   options.services.ghostrack-radicle-seed = {
     enable = lib.mkEnableOption "the GhostRack Radicle seed";
     publicKey = lib.mkOption {
@@ -208,6 +210,11 @@ in
 
   config = lib.mkIf cfg.enable {
     nixpkgs.overlays = [ (import ./packages.nix) ];
+    services.ghostrack-radicle-node-db = {
+      enable = true;
+      runtimeDirectory = nodeRuntime;
+      nodeDirectory = "${home}/node";
+    };
     # nixpkgs marks radicle-node insecure for private repositories, whose
     # traffic between nodes is neither encrypted nor authenticated. This seed
     # serves public repositories only.
