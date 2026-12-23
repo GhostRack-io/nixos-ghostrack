@@ -71,6 +71,7 @@ in
         User = cfg.user;
         Group = cfg.user;
         ExecStart = lib.getExe save;
+        UMask = "0077";
         Nice = 19;
         IOSchedulingClass = "idle";
         PrivateNetwork = true;
