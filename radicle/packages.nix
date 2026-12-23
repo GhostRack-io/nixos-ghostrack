@@ -61,6 +61,9 @@ in
       inherit (pins.radicle-ci-broker) hash;
     };
     patches = (old.patches or [ ]) ++ [
+      # A delegate's first fetch on this node (a clone) is history: it
+      # queues no CI event for the refs it brings.
+      ./patches/radicle-ci-broker-first-fetch.patch
       # Wait for events instead of spinning while every queued one is for a
       # repository with a run in progress.
       ./patches/radicle-ci-broker-wait-when-blocked.patch
