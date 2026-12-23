@@ -60,6 +60,11 @@ in
       tag = "v${pins.radicle-ci-broker.version}";
       inherit (pins.radicle-ci-broker) hash;
     };
+    patches = (old.patches or [ ]) ++ [
+      # Wait for events instead of spinning while every queued one is for a
+      # repository with a run in progress.
+      ./patches/radicle-ci-broker-wait-when-blocked.patch
+    ];
   });
 
   radicle-artifact = prev.radicle-artifact.overrideAttrs (old: {
