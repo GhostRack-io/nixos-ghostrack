@@ -285,8 +285,8 @@ classify_units() {
 # failed poll gets the grace, whose end is fixed then and in which the first
 # such poll passes: a start that is still pending at its end fails, and a
 # timer's job that the grace saw running is the system's schedule, not the
-# deployment. A failed poll is skipped, but a window or a grace without a
-# good one fails.
+# deployment. A failed poll is skipped, but a grace without a good one
+# fails.
 check_systemd() {
   local end=$((SECONDS + $1)) grace=false state='' latest
   failed_unit=''
@@ -310,7 +310,6 @@ check_systemd() {
         return 1
       fi
       [[ $latest != healthy ]] || return 0
-      [[ -n $state ]] || return 1
       # The window's last good poll may be old by now. It still names a
       # pending start, but only the grace's own polls can pass the trial.
       [[ $state == pending\ * ]] || state=''
