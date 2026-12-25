@@ -281,10 +281,12 @@ classify_units() {
 }
 
 # Watch the changed units for the settle window. A failure ends it at once.
-# Units still changing state at its end get the grace, whose end is fixed
-# then: a start that is still pending after it fails, and a timer's job that
-# still runs is the system's schedule, not the deployment. A failed poll is
-# skipped, and a deadline uses the last good one.
+# At its end a good poll without a waiting unit passes. A waiting unit or a
+# failed poll gets the grace, whose end is fixed then and in which the first
+# such poll passes: a start that is still pending at its end fails, and a
+# timer's job that the grace saw running is the system's schedule, not the
+# deployment. A failed poll is skipped, but a window or a grace without a
+# good one fails.
 check_systemd() {
   local end=$((SECONDS + $1)) grace=false state='' latest
   failed_unit=''
@@ -294,10 +296,10 @@ check_systemd() {
       state=$latest
       if [[ $state == failed\ * ]]; then failed_unit=${state#failed }; return 1; fi
       if [[ $grace == true && $state == healthy ]]; then return 0; fi
+    else
+      latest=''
     fi
     if (( SECONDS >= end )); then
-      [[ $state != healthy ]] || return 0
-      [[ -n $state ]] || return 1
       if [[ $grace == true ]]; then
         if [[ $state == timer\ * ]]; then
           printf 'ghostrack-deploy: %s is still running for its timer and does not fail the deployment\n' \
@@ -307,6 +309,11 @@ check_systemd() {
         failed_unit=${state#pending }
         return 1
       fi
+      [[ $latest != healthy ]] || return 0
+      [[ -n $state ]] || return 1
+      # The window's last good poll may be old by now. It still names a
+      # pending start, but only the grace's own polls can pass the trial.
+      [[ $state == pending\ * ]] || state=''
       grace=true end=$((end + systemd_grace))
     fi
     sleep 1
