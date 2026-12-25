@@ -12,6 +12,11 @@ active='' rolled_to='' cache_host='' failed_unit='' failed_check='' room_detail=
 # Free space a copy leaves the running system when older generations can
 # give it.
 spare=$((256 * 1024 * 1024))
+# Seconds past the settle window for units that still change state then.
+# systemd gives a oneshot no start timeout, so this bound is the agent's own.
+systemd_grace=120
+# The executable this process runs, and whether its last turn settled a job.
+own_executable=$0 settled=false
 
 store_path() {
   [[ $1 =~ ^/nix/store/[0123456789abcdfghijklmnpqrsvwxyz]{32}-[A-Za-z0-9._+?=-]+$ && ${#1} -le 255 ]]
@@ -205,6 +210,7 @@ final_report() {
   clear_journal || return 1
   if [[ $committed == true ]]; then prune_generations || :; fi
   collect_garbage
+  settled=true
 }
 
 recover_local() {
@@ -242,44 +248,66 @@ systemd_state() {
     [[ $unit == *.service ]] && units+=("$unit")
   done <"$RUNTIME_DIRECTORY/units"
   ((${#units[@]} > 0 && ${#units[@]} <= 4096)) || return 1
-  timeout 5s systemctl show --property=Id,InvocationID,Type,ActiveState,SubState,Result,NRestarts,ActiveEnterTimestampMonotonic,InactiveExitTimestampMonotonic -- "${units[@]}" |
+  timeout 5s systemctl show --property=Id,InvocationID,Type,ActiveState,SubState,Result,NRestarts,ActiveEnterTimestampMonotonic,InactiveExitTimestampMonotonic,TriggeredBy -- "${units[@]}" |
     parse_show >"$1"
 }
 
-# Print `healthy`, `pending UNIT` or `failed UNIT` for the units that changed
-# between two snapshots. A changed unit fails on a failed result or state, an
-# automatic restart or a grown restart count, waits while it changes state,
-# and is healthy otherwise, whatever its type.
+# Print `failed UNIT`, `pending UNIT`, `timer UNIT` or `healthy`, in this
+# rank, for the units that changed between two snapshots. A changed unit
+# fails on a failed result or state, an automatic restart or a grown restart
+# count, waits while it changes state, and is healthy otherwise, whatever its
+# type. A waiting unit is `timer` when it is a oneshot that a timer triggers
+# and `pending` otherwise. The triggers alone do not make a unit changed: a
+# new timer for a unit that failed earlier is no new failure.
 classify_units() {
   jq -er --slurpfile before "$1" '
     def restarts: if . == null or . == "" then 0 else tonumber end;
+    def timer_job: .Type == "oneshot" and ((.TriggeredBy // "") | split(" ") | any(endswith(".timer")));
     [to_entries[] |
       .key as $key | .value as $after | ($before[0][$key] // {}) as $old |
-      if $old == $after then {state: "healthy"}
+      if ($old | del(.TriggeredBy)) == ($after | del(.TriggeredBy)) then {state: "healthy"}
       elif ($after.Result // "success") != "success" or $after.ActiveState == "failed" or
            (($after.SubState // "") | startswith("auto-restart")) or
            (($after.NRestarts | restarts) > ($old.NRestarts | restarts))
       then {state: "failed", unit: $key}
       elif $after.ActiveState == "activating" or $after.ActiveState == "reloading" or
            $after.ActiveState == "deactivating"
-      then {state: "pending", unit: $key}
+      then {state: (if $after | timer_job then "timer" else "pending" end), unit: $key}
       else {state: "healthy"} end
-    ] | (map(select(.state == "failed")) | first) // (map(select(.state == "pending")) | first) // {state: "healthy"}
+    ] | (map(select(.state == "failed")) | first) // (map(select(.state == "pending")) | first) //
+        (map(select(.state == "timer")) | first) // {state: "healthy"}
       | if .state == "healthy" then .state else "\(.state) \(.unit)" end
     ' "$2"
 }
 
+# Watch the changed units for the settle window. A failure ends it at once.
+# Units still changing state at its end get the grace, whose end is fixed
+# then: a start that is still pending after it fails, and a timer's job that
+# still runs is the system's schedule, not the deployment. A failed poll is
+# skipped, and a deadline uses the last good one.
 check_systemd() {
-  local end=$((SECONDS + $1)) state
+  local end=$((SECONDS + $1)) grace=false state='' latest
   failed_unit=''
   while :; do
-    systemd_state "$RUNTIME_DIRECTORY/after" || return 1
-    state=$(classify_units "$RUNTIME_DIRECTORY/before" "$RUNTIME_DIRECTORY/after") || return 1
-    if [[ $state == failed\ * ]]; then failed_unit=${state#failed }; return 1; fi
+    if systemd_state "$RUNTIME_DIRECTORY/after" &&
+      latest=$(classify_units "$RUNTIME_DIRECTORY/before" "$RUNTIME_DIRECTORY/after"); then
+      state=$latest
+      if [[ $state == failed\ * ]]; then failed_unit=${state#failed }; return 1; fi
+      if [[ $grace == true && $state == healthy ]]; then return 0; fi
+    fi
     if (( SECONDS >= end )); then
-      [[ $state == healthy ]] && return 0
-      failed_unit=${state#pending }
-      return 1
+      [[ $state != healthy ]] || return 0
+      [[ -n $state ]] || return 1
+      if [[ $grace == true ]]; then
+        if [[ $state == timer\ * ]]; then
+          printf 'ghostrack-deploy: %s is still running for its timer and does not fail the deployment\n' \
+            "${state#timer }" >&2
+          return 0
+        fi
+        failed_unit=${state#pending }
+        return 1
+      fi
+      grace=true end=$((end + systemd_grace))
     fi
     sleep 1
   done
@@ -575,6 +603,16 @@ pull() {
   return "$result"
 }
 
+# Whether systemd now has another executable for this service than the one
+# this process runs. Unknown paths count as the same one.
+agent_replaced() {
+  local start installed own
+  start=$(timeout 5s systemctl show --property=ExecStart --value ghostrack-deploy.service) || return 1
+  [[ $start =~ ^\{\ path=([^\ ]+)\ \; ]] || return 1
+  installed=$(readlink -e "${BASH_REMATCH[1]}") && own=$(readlink -e "$own_executable") || return 1
+  [[ $installed != "$own" ]]
+}
+
 main() {
   exec 9>"$STATE_DIRECTORY/lock"
   flock -n 9 || exit 1
@@ -582,9 +620,16 @@ main() {
   # core outage. Permanent reports still require live authority.
   local backoff=1
   while :; do
+    settled=false
     if { [[ ! -f $journal ]] || recover_local; } &&
       refresh && { if [[ -f $journal ]]; then recover; else pull; fi; }; then
       backoff=1
+      # A switch never restarts this service, so a settled job may have
+      # installed another agent. systemd starts it once this one ends.
+      if [[ $settled == true ]] && agent_replaced; then
+        printf 'ghostrack-deploy: restarting into the installed agent\n' >&2
+        exit 0
+      fi
       sleep 15
     else
       sleep "$backoff"
