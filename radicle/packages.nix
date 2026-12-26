@@ -20,6 +20,10 @@ in
           # Keep the action queue, the peers' write buffers and the relay map
           # bounded (GBs held after peers subscribed to a busy seed).
           ./patches/heartwood-bounded-queues.patch
+          # Remember which repositories are public instead of opening each one for
+          # every announcement a subscribing peer is sent (minutes at a time on
+          # a busy seed).
+          ./patches/heartwood-public-repos.patch
         ];
       });
 
