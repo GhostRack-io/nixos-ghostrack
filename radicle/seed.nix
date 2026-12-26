@@ -338,12 +338,19 @@ in
           RUST_LOG = "warn";
           # SQLite spills sorts to temporary files: keep them in RAM.
           SQLITE_TMPDIR = "/run/radicle-httpd";
+          # A large commit page fills gigabytes, and glibc keeps the freed
+          # memory in per-thread arenas. Return it instead.
+          MALLOC_ARENA_MAX = "2";
+          MALLOC_MMAP_THRESHOLD_ = "131072";
+          MALLOC_TRIM_THRESHOLD_ = "131072";
         };
         serviceConfig = {
           ExecStart = "${lib.getExe' httpd "radicle-httpd"} --listen 127.0.0.1:${toString httpdPort}";
           EnvironmentFile = "-${keysDir}/httpd.env";
           RuntimeDirectory = [ "radicle-httpd" ];
           LimitNOFILE = 65536;
+          # One huge diff restarts httpd rather than starving the node.
+          MemoryMax = "3G";
           Restart = "always";
           RestartSec = 3;
         };
