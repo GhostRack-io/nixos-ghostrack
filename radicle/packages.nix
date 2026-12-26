@@ -36,7 +36,12 @@ in
       inherit (pins.radicle-httpd) hash;
     };
     # The source root is explorer/, the patch paths start above it.
-    patches = (old.patches or [ ]) ++ [ ./patches/radicle-httpd-sort-by-id.patch ];
+    patches = (old.patches or [ ]) ++ [
+      ./patches/radicle-httpd-sort-by-id.patch
+      # Refuse commits and diffs over 10 MiB of file content: one took
+      # httpd to 7.5 GB.
+      ./patches/radicle-httpd-diff-limit.patch
+    ];
     patchFlags = [ "-p2" ];
   });
 
