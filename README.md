@@ -37,39 +37,6 @@ ghost nixos deploy "$INSTANCE" --configuration app
 ghost nixos rollback "$INSTANCE" "$GENERATION"
 ```
 
-## Radicle seed
-
-`nixosConfigurations.radicle-seed` is GhostRack's public Radicle seed. Its
-module, `nixosModules.radicle-seed`, runs `radicle-node`, `radicle-httpd`
-with the explorer behind nginx, and `radicle-search` with Meilisearch. The
-`overlays.radicle` overlay pins every Radicle package version and adds the
-patches in [radicle/patches](radicle/patches).
-
-The secrets go in `/var/lib/radicle-secrets`: the node's private key as
-`radicle` and the Meilisearch master key as `meili-master`. A unit whose
-secret is missing stays inactive. `radicle-search` indexes from the running
-node's database, so it needs both keys. `radicle-httpd` serves without
-search while Meilisearch is down.
-
-## Radicle CI node
-
-`nixosConfigurations.radicle-ci` is the CI node of GhostRack's Radicle CI.
-It runs the `nixosModules.ci-node` module of
-[radicle-ci](https://github.com/GhostRack-io/radicle-ci) with the Radicle
-packages of `overlays.radicle`. The CI app writes the node's key, configs and
-registration. Until they are in place every unit stays inactive.
-
-## Radicle Artifact node
-
-`nixosConfigurations.radicle-artifact` is an artifact node of GhostRack's
-Radicle CI: it stores build artifacts and serves them over HTTP, iroh and
-IPFS. It runs the `nixosModules.artifact-node` module of
-[radicle-ci](https://github.com/GhostRack-io/radicle-ci). One configuration
-serves every node. A node's settings go in
-`/var/lib/ghostrack-artifact-node/node.toml` and its secrets in
-`/var/lib/ghostrack-artifact-secrets`. Until `node.toml` is in place the
-unit stays inactive.
-
 ## Test app
 
 `nixosConfigurations.test-app` serves its container's status and Nix state
