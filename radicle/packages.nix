@@ -59,7 +59,25 @@ in
         inherit (finalAttrs) src;
         hash = pins.radicle-explorer.npmDepsHash;
       };
-      patches = (old.patches or [ ]) ++ [ ./patches/radicle-explorer-sort-all-by-activity.patch ];
+      patches = (old.patches or [ ]) ++ [
+        ./patches/radicle-explorer-sort-all-by-activity.patch
+        # Say that a commit or diff is too large where radicle-httpd refuses it
+        # (radicle-httpd-diff-limit.patch), and keep such a patch's page.
+        ./patches/radicle-explorer-diff-too-large.patch
+      ];
+      doCheck = true;
+      checkPhase = ''
+        runHook preCheck
+        pushd explorer
+        npx tsc --noEmit
+        npx svelte-check --tsconfig tsconfig.json --config ./vite.config.ts \
+          --compiler-warnings options_missing_custom_element:ignore
+        # The tests expect the default configuration; the build has ours already.
+        rm -f config/local.json
+        npm run test:unit
+        popd
+        runHook postCheck
+      '';
     }
   );
 
